@@ -3526,15 +3526,16 @@ restart_updated_core() {
 # Restart the core; succeeds when that started a new process which is still
 # there a few seconds later. manage only asks whether any process names the
 # core, which a restart that did nothing, a crash loop, or a passing
-# `sing-box version` also satisfies.
+# `sing-box version` also satisfies. The config file is part of the match
+# because other services may run this same binary with a config of their own.
 core_stays_up() {
-    local old pid
-    old=$(pgrep -f "^$is_core_bin run")
+    local old pid match="^$is_core_bin run -c $is_config_json( |\$)"
+    old=$(pgrep -f "$match")
     manage restart $is_core
-    pid=$(pgrep -f "^$is_core_bin run")
+    pid=$(pgrep -f "$match")
     [[ $pid && $pid != "$old" ]] || return 1
     sleep 3
-    [[ $(pgrep -f "^$is_core_bin run") == "$pid" ]]
+    [[ $(pgrep -f "$match") == "$pid" ]]
 }
 
 pass_args() {
