@@ -97,6 +97,8 @@ is_core_name=sing-box
 is_core_dir=/etc/$is_core
 is_core_bin=$is_core_dir/bin/$is_core
 is_core_repo=SagerNet/$is_core
+# Upstream releases rebuilt with with_v2ray_api, which the stock ones lack.
+is_stats_core_repo=LatticeNet/sing-box-core
 is_conf_dir=$is_core_dir/conf
 is_log_dir=/var/log/$is_core
 is_sh_bin=/usr/local/bin/$is_core

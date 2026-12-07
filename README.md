@@ -188,6 +188,14 @@ sb update caddy
 sb update core v1.12.0
 ```
 
+`sb update core` 先用新 core 校验当前配置（`config.json` 和 `conf/`），通过后才替换并重启；新 core 没能运行时自动换回旧版。
+更新成功后，旧版保留为 `/etc/sing-box/bin/sing-box.prev`。
+
+官方发行版不带 `with_v2ray_api`，遇到开了统计接口（`sb stats on`）的配置会直接退出。因此 core 带统计接口、或配置用到它的节点，
+会改从 [LatticeNet/sing-box-core](https://github.com/LatticeNet/sing-box-core) 更新，并核对该版本的 `SHA256SUMS`。
+在这些节点上指定 `v1.13.19` 会安装它对应的 `v1.13.19-lattice.*` 构建；没有对应构建时报错，不做改动。
+要改回官方版，先 `sb stats off`，再手动替换 `/etc/sing-box/bin/sing-box`。
+
 重装管理脚本：
 
 ```bash

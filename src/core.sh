@@ -3476,13 +3476,25 @@ update() {
         ;;
     esac
     [[ $2 ]] && is_new_ver=v${2#v}
+    load download.sh
+    if [[ $is_update_name == core ]] && core_needs_stats "$is_new_ver"; then
+        is_core_repo=$is_stats_core_repo
+        is_update_repo=$is_core_repo
+        msg "\n此节点使用带统计接口的 $is_core_name, 从 $is_core_repo 更新."
+        if [[ $is_new_ver != *-lattice.* ]]; then
+            is_ask_ver=$is_new_ver
+            is_new_ver=$(get_stats_core_version "$is_ask_ver") ||
+                err "获取 $is_core_repo 版本列表失败. 可指定完整版本: $is_core update core <版本>-lattice.alpha.<N>"
+            [[ $is_new_ver ]] ||
+                err "$is_core_repo 没有 ${is_ask_ver:-任何版本} 的构建, 未更新. 官方 $is_core_name 不带统计接口, 会因当前配置无法启动."
+        fi
+    fi
     [[ $is_run_ver == $is_new_ver ]] && {
-        msg "\n自定义版本和当前 $is_show_name 版本一样, 无需更新.\n"
+        msg "\n当前 $is_show_name 版本已是 $is_new_ver, 无需更新.\n"
         exit
     }
-    load download.sh
     if [[ $is_new_ver ]]; then
-        msg "\n使用自定义版本更新 $is_show_name: $(_green $is_new_ver)\n"
+        msg "\n更新 $is_show_name: $(_green $is_run_ver) -> $(_green $is_new_ver)\n"
     else
         get_latest_version $is_update_name
         [[ $is_run_ver == $latest_ver ]] && {
@@ -3493,9 +3505,36 @@ update() {
         is_new_ver=$latest_ver
     fi
     download $is_update_name $is_new_ver
+    [[ $is_update_name == core ]] && restart_updated_core
     msg "更新成功, 当前 $is_show_name 版本: $(_green $is_new_ver)\n"
     msg "$(_green 请查看更新说明: https://github.com/$is_update_repo/releases/tag/$is_new_ver)\n"
-    [[ $is_update_name != 'sh' ]] && manage restart $is_update_name &
+    [[ $is_update_name == caddy ]] && manage restart caddy &
+}
+
+# Restart into the core `update` just installed. If it does not stay up, put
+# the previous one back, start that, and exit 1.
+restart_updated_core() {
+    # The caller may be connected through this very core.
+    trap '' HUP
+    is_no_manage_msg=1
+    core_stays_up && return
+    mv -f "$is_core_bin.prev" "$is_core_bin" || err "$is_core_name $is_new_ver 无法运行, 也没能换回 $is_run_ver, 请执行: $is_core test"
+    core_stays_up || err "$is_core_name $is_new_ver 无法运行; 已换回 $is_run_ver, 但它也没有运行, 请执行: $is_core test"
+    err "$is_core_name $is_new_ver 无法运行, 已换回 $is_run_ver 并恢复运行."
+}
+
+# Restart the core; succeeds when that started a new process which is still
+# there a few seconds later. manage only asks whether any process names the
+# core, which a restart that did nothing, a crash loop, or a passing
+# `sing-box version` also satisfies.
+core_stays_up() {
+    local old pid
+    old=$(pgrep -f "^$is_core_bin run")
+    manage restart $is_core
+    pid=$(pgrep -f "^$is_core_bin run")
+    [[ $pid && $pid != "$old" ]] || return 1
+    sleep 3
+    [[ $(pgrep -f "^$is_core_bin run") == "$pid" ]]
 }
 
 pass_args() {
