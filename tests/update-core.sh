@@ -78,7 +78,17 @@ _wget() {
 }
 # A restart runs whatever core is in place then; `stuck` is one that does nothing.
 manage() { echo "$1" >>"$TMP/manage"; [ -f "$TMP/stuck" ] || cp "$is_core_bin" "$TMP/running"; }
-pgrep() { [ -f "$TMP/running" ] && "$TMP/running" pid; }
+# Processes as pgrep -f sees them. The neighbour is another service running the
+# same binary with its own config: `steady`, or `cycling` through pids.
+NEIGHBOUR=steady
+pgrep() {
+    local pid cmd
+    {
+        [ -f "$TMP/running" ] && echo "$("$TMP/running" pid) $is_core_bin run -c $is_config_json -C $is_conf_dir"
+        [ $NEIGHBOUR = steady ] && pid=777 || { echo x >>"$TMP/cycle"; pid=900$(wc -l <"$TMP/cycle" | tr -d ' '); }
+        echo "$pid $is_core_bin run -c $TMP/other/bank.json"
+    } | while read -r pid cmd; do [[ $pid == [0-9]* && $cmd =~ $2 ]] && echo "$pid"; done
+}
 sleep() { :; }
 
 is_core=sing-box is_core_name=sing-box is_arch=amd64
@@ -184,6 +194,9 @@ done
 node 1.13.14-lattice.alpha.2 stats on; touch "$TMP/stuck"; run
 chk "a restart that did nothing is not success" "$rc $(now)" "1 1.13.14-lattice.alpha.2"
 case "$out" in *更新成功*) bad "stuck: claims success" ;; *) ok "stuck: does not claim success" ;; esac
+NEIGHBOUR=cycling; node 1.13.14-lattice.alpha.2 stats on; run
+chk "a neighbour restarting does not roll back a good core" "$rc $(now)" "0 1.14.7-lattice.alpha.3"
+NEIGHBOUR=steady
 node 1.13.14-lattice.alpha.2 stats on; rm "$is_core_bin" "$TMP/running"; run 2>/dev/null
 chk "a node that lost its core gets one" "$rc $(now)" "0 1.14.7-lattice.alpha.3"
 # With is_dont_auto_exit err returns; nothing after a refusal may still run.
